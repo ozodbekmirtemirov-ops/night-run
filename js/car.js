@@ -107,7 +107,7 @@ function trimGeo(S,L,hi){
   for(const s of[-1,1]){const g=new T.BoxGeometry(1,1,1,1,1,16),p=g.attributes.position;for(let k=0;k<p.count;k++){const zz=lerp(S.wb[1]+S.arch+.05,S.wb[0]-S.arch-.05,p.getZ(k)+.5);p.setXYZ(k,s*(S.w(zz)*S.tk(zz)*.95+p.getX(k)*.16+(kit?.05:.015)),S.sl(zz)+.0+p.getY(k)*.045,zz)}if(s<0){}g.computeVertexNormals();P.push(part(g,CF,.3,.3));
     if(kit)P.push(part(box(.012,.13,.26,s*(S.w(S.wb[1]+S.arch+.12)*S.tk(-.6)+.06),S.sl(0)+.06,S.wb[1]+S.arch+.17,0,-.5),CF,.3,.3))}
   // diffuser
-  P.push(part(box(S.w(zr)*1.5,.02,.62,0,.24,zr+.2,0,.3),CF,.3,.3));const nf=kit?7:5;for(let i=0;i<nf;i++){const x=lerp(-.55,.55,i/(nf-1));P.push(part(box(.014,.2,.52,x,.25,zr+.12,0,.18),CF,.35,.28))}
+  P.push(part(box(S.w(zr)*1.5,.02,.62,0,.24,zr+.2,0,.3),CF,.3,.3));const nf=kit?7:5;for(let i=0;i<nf;i++){const x=lerp(-.55,.55,i/(nf-1));P.push(part(box(.014,.2,.52,x,.25,zr+.12,0,.18),CF,.05,.7))}
   // exhaust
   const pipe=(x,y,r)=>{P.push(part(new T.CylinderGeometry(r,r,.16,22,1,true).rotateX(PI/2).translate(x,y,zr-.06),'#8f8a86',.95,.18),part(new T.CylinderGeometry(r*.86,r*.86,.15,22,1,true).rotateX(PI/2).scale(-1,1,1).translate(x,y,zr-.06),'#1a1412',.5,.6),part(new T.TorusGeometry(r*.94,r*.09,8,24).translate(x,y,zr-.14),'#a5a0a0',.95,.15),part(new T.CircleGeometry(r*.86,18).rotateY(PI).translate(x,y,zr+.0),'#050404',0,.9))};
   if(t===0){pipe(-.115,.49,.062);pipe(.115,.49,.062);pipe(-.255,.47,.045);pipe(.255,.47,.045)}else if(t===1)pipe(.52,.32,.065);else if(t===2){for(const s of[-1,1]){pipe(s*.5,.35,.06);pipe(s*.66,.35,.06)}}else{pipe(-.09,.36,.06);pipe(.09,.36,.06)}
@@ -118,7 +118,7 @@ function trimGeo(S,L,hi){
   else if(t===1)for(const s of[-1,1]){bar(s*.38,s*.68,.8,.045,-1);bar(s*.44,s*.66,.735,.016,-1)}
   else if(t===2)for(const s of[-1,1])for(const x of[.42,.66]){const o=s*x;P.push(part(new T.TorusGeometry(.068,.013,8,28).translate(o,.83,Z(o)+.0),'#ff1526',0,.4,-1),part(new T.CircleGeometry(.04,20).rotateY(PI).translate(o,.83,Z(o,.004)),'#ff1526',0,.4,-1))}
   else{for(const s of[-1,1]){bar(s*.2,s*.62,.765,.02,-1);bar(s*.34,s*.62,.72,.02,-1)}}
-  P.push(part(box(.44,.11,.012,0,t===0?.61:.52,Z(0,.004)),'#1b191c',.2,.3,0)); // blank plate
+  P.push(part(box(.44,.11,.012,0,t===0?.61:.52,Z(0,.004)),'#101013',0,.75,0)); // blank plate
   for(const s of[-1,1])P.push(part(box(.07,.02,.012,s*.3,t===0?.56:.44,Z(.3,.002)),'#2a282c',0,.4,0));
   // mirrors
   const mz=S.zb-.42,mx=S.cb(mz);for(const s of[-1,1]){const g=new T.SphereGeometry(1,16,10).scale(.105,.055,.075),p=g.attributes.position;for(let k=0;k<p.count;k++)if(p.getZ(k)<-.03)p.setZ(k,-.03);g.computeVertexNormals();P.push(part(g.translate(s*(mx+.24),S.dk(mz)+.15,mz),t===0?K:L.paint,t===0?.3:.6,.18),part(box(.17,.075,.006,s*(mx+.24),S.dk(mz)+.15,mz-.034),'#8da0b8',1,.04),part(box(.2,.014,.05,s*(mx+.09),S.dk(mz)+.09,mz,0,0,s*.35),CF,.3,.3))}
@@ -195,7 +195,7 @@ void bodySurf(inout vec3 c){
     c=mix(c,vec3(.001),ln(p.z-(uZf-.5-ax*ax*.22),.0028)*step(.5,n.y)*.9);
   }
   if(p.z<uZr+.02&&n.z<-.2){float y=p.y;float lo=uType<.5?.4:.38,hi=uType<.5?.79:uType<2.5?.87:.8;if(uType>1.5&&uType<2.5)hi=.92;
-    float pn=(st(lo,y)-st(hi,y));if(uType>.5)pn*=st(uType<2.5?.64:.6,y);float ms=step(uType<.5?.0:9.,y)*(1.-st(.67,y))*smoothstep(.05,.09,hexa(vec2(p.x,p.y)*24.));c=mix(c,mix(vec3(.004),vec3(.0006),ms),pn);pM=mix(pM,.0,pn);pR=mix(pR,.12+.4*ms,pn);ccK=mix(ccK,1.-.9*ms,pn);
+    float pn=(st(lo,y)-st(hi,y));if(uType>.5)pn*=st(uType<2.5?.64:.6,y);float ms=step(uType<.5?.0:9.,y)*(1.-st(.67,y))*smoothstep(.05,.09,hexa(vec2(p.x,p.y)*24.));c=mix(c,mix(vec3(.004),vec3(.0006),ms),pn);pM=mix(pM,.0,pn);pR=mix(pR,.12+.4*ms,pn);ccK=mix(ccK,.22*(1.-ms),pn);
     float d=1.-st(lo-.02,y);c=mix(c,carbon(p.xy),d);pM=mix(pM,.2,d);pR=mix(pR,.35,d);}
   // shut lines
   float zd0=uType<.5?.72:uType<2.5?.62:.4,zd1=uType<.5?-.36:uType<2.5?-.62:-.86;float yd=(p.y-.55);

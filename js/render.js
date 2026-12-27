@@ -104,7 +104,7 @@ export class Renderer{
     // lights: one key light that follows the nearest street lamp, one headlight, weak sky
     this.key=new T.DirectionalLight(0xffc089,.55);this.key.castShadow=true;const c=this.key.shadow.camera;c.left=c.bottom=-26;c.right=c.top=26;c.near=1;c.far=70;this.key.shadow.bias=-.0006;this.key.shadow.normalBias=.03;this.key.shadow.radius=3;
     this.head=new T.SpotLight(0xe6eeff,330,130,.56,.8,1.55);this.head.castShadow=true;this.head.shadow.bias=-.002;this.head.shadow.mapSize.set(512,512);this.head.shadow.camera.near=.6;
-    this.scene.add(this.key,this.key.target,this.head,this.head.target,new T.HemisphereLight(0x5a6cab,0x33222c,.8));
+    this.scene.add(this.key,this.key.target,this.head,this.head.target,new T.HemisphereLight(0x5a6cab,0x33222c,1.05));
     this.black=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);this.black.needsUpdate=true;this.dummyCube=new T.WebGLCubeRenderTarget(4).texture;
     this.q=null;this.auto=true;this.frame=0;this.dyn=1;this.speed=0;this.flash=0;this.focus=new T.Vector3();
     this.exp=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter}));
@@ -132,7 +132,7 @@ export class Renderer{
             float ds=length(sp-cam)-length(Q-cam);o+=step(.04,ds)*smoothstep(1.6,.4,ds);}
           ao=1.-o/8.*.85*smoothstep(90.,40.,L);}
         #endif
-        gl_FragColor=vec4(s*.0066,ao);}`,{tD:V(null),uLight:U.uLight,uNoise:U.uNoise,uTime:U.uTime,iVP:V(new T.Matrix4()),VP:V(new T.Matrix4()),cam:V(new T.Vector3()),l0:V(new T.Vector3()),l1:V(new T.Vector3()),ld:V(new T.Vector3()),near:V(.1),far:V(1),headOn:V(1),px:V(new T.Vector2())},{STEPS:14,AO:1});
+        gl_FragColor=vec4(s*.0044,ao);}`,{tD:V(null),uLight:U.uLight,uNoise:U.uNoise,uTime:U.uTime,iVP:V(new T.Matrix4()),VP:V(new T.Matrix4()),cam:V(new T.Vector3()),l0:V(new T.Vector3()),l1:V(new T.Vector3()),ld:V(new T.Vector3()),near:V(.1),far:V(1),headOn:V(1),px:V(new T.Vector2())},{STEPS:14,AO:1});
     this.pre=quad(`uniform sampler2D t,v;uniform vec2 px;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i==0||i==3?-1.:1.,i<2?-1.:1.)*px;vec3 a=min(texture2D(t,vUv+o).rgb,vec3(30.));c+=a/(1.+max(a.r,max(a.g,a.b))*.25);}c*=.25;float l=max(c.r,max(c.g,c.b));c*=smoothstep(.55,1.9,l);gl_FragColor=vec4(c,1.);}`,{t:V(null),v:V(null),px:V(new T.Vector2())});
     this.down=quad(`uniform sampler2D t;uniform vec2 px;void main(){vec3 c=texture2D(t,vUv).rgb*4.;c+=texture2D(t,vUv+px).rgb+texture2D(t,vUv-px).rgb+texture2D(t,vUv+vec2(px.x,-px.y)).rgb+texture2D(t,vUv+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(c/8.,1.);}`,{t:V(null),px:V(new T.Vector2())});
     this.up=quad(`uniform sampler2D t,b;uniform vec2 px;uniform float k;void main(){vec3 c=vec3(0.);c+=(texture2D(t,vUv+px*vec2(-1,-1)).rgb+texture2D(t,vUv+px*vec2(1,-1)).rgb+texture2D(t,vUv+px*vec2(-1,1)).rgb+texture2D(t,vUv+px).rgb);c+=2.*(texture2D(t,vUv+px*vec2(0,-1)).rgb+texture2D(t,vUv+px*vec2(0,1)).rgb+texture2D(t,vUv+px*vec2(1,0)).rgb+texture2D(t,vUv+px*vec2(-1,0)).rgb);c+=4.*texture2D(t,vUv).rgb;gl_FragColor=vec4(texture2D(b,vUv).rgb+c/16.*k,1.);}`,{t:V(null),b:V(null),px:V(new T.Vector2()),k:V(.9)});
@@ -146,13 +146,13 @@ export class Renderer{
         else{vec2 a=c*r2*.006;col=vec3(texture2D(t,vUv+a).r,texture2D(t,vUv).g,texture2D(t,vUv-a).b);}
         vec4 vo=vec4(0.);vec2 q=px*1.6;vo+=texture2D(v,vUv+q*vec2(-1,-.5));vo+=texture2D(v,vUv+q*vec2(.5,-1));vo+=texture2D(v,vUv+q*vec2(1,.5));vo+=texture2D(v,vUv+q*vec2(-.5,1));vo*=.25;
         col=col*mix(1.,vo.a,.85)+vo.rgb;col+=texture2D(b,vUv).rgb*.16;
-        float ex=clamp(.165/max(texture2D(e,vec2(.5)).r,.012),.95,1.9);col*=ex*(1.+flash);
+        float ex=clamp(.15/max(texture2D(e,vec2(.5)).r,.012),.95,1.9);col*=ex*(1.+flash);
         col=aces(col*.95);
         float l=dot(col,vec3(.2126,.7152,.0722));
         col=mix(col,col*vec3(.82,.94,1.2),(1.-smoothstep(0.,.35,l))*.55);      // cool shadows
         col=mix(col,col*vec3(1.07,1.,.9),smoothstep(.35,.95,l)*.6);            // warm highlights
         col=mix(vec3(l),col,1.06);
-        col*=1.-smoothstep(.16,.7,r2)*.4;col=pow(col,vec3(1./2.2));col=mix(col,col*col*(3.-2.*col),.34);
+        col*=1.-smoothstep(.16,.7,r2)*.4;col=pow(col,vec3(1./2.2));col=mix(col,col*col*(3.-2.*col),.52);
         col+=(h(gl_FragCoord.xy+uTime*37.)-.5)*.012;gl_FragColor=vec4(col*fade,dot(col,vec3(.299,.587,.114)));}`,{t:V(null),v:V(null),b:V(null),e:V(null),res:V(new T.Vector2()),uTime:U.uTime,speed:V(0),flash:V(0),blurOn:V(1),fade:V(1)});
   }
   makeFx(){ // smooths every edge, then restores crispness
@@ -179,7 +179,7 @@ export class Renderer{
     U.uRefl.value=this.refl.texture;this.cam.aspect=w/h;this.cam.updateProjectionMatrix();this.fin.uniforms.res.value.set(W,H);this.W=W;this.H=H}
   pass(mat,target){this.fs.material=mat;this.gl.setRenderTarget(target);this.gl.render(this.fsScene,this.fsCam)}
   adapt(dt){ // when frames drop, effects go first; the picture itself stays sharp
-    if(!this.auto||dt>.3)return;if(this.qname==='low'&&!this.upped&&this.avg<.0128&&this.adT>7){this.upped=1;this.adT=0;this.setQuality('medium');return}this.avg=damp(this.avg??.016,dt,1.2,dt);this.adT=(this.adT||0)+dt;if(this.adT<3)return;
+    if(!this.auto||dt>.3)return;if(this.qname==='low'&&!this.upped&&this.avg<.0174&&this.adT>7){this.upped=1;this.adT=0;this.setQuality('medium');return}this.avg=damp(this.avg??.016,dt,1.2,dt);this.adT=(this.adT||0)+dt;if(this.adT<3)return;
     if(this.avg>.0225){this.adT=0;const n={ultra:'high',high:'medium',medium:'low'}[this.qname];if(n)this.setQuality(n);else if(this.dyn>.87){this.dyn=.86;this.resize()}this.avg=.017}}
   render(dt){
     const g=this.gl,s=this.scene,c=this.cam,q=this.q;this.frame++;g.info.reset();c.updateMatrixWorld();
@@ -191,7 +191,7 @@ export class Renderer{
       if(this.cubeHide)this.cubeHide.visible=hide;this.cubeFull=false;U.uCube.value=this.cubeRT.texture;U.uCubeOn.value=cubeOn}
     // planar reflection about y=0
     if(!q.half||!this.mirrorOK||this.frame%2){this.mirrorOK=true;const m=this.mirror,e=new T.Vector3().setFromMatrixPosition(c.matrixWorld),R=new T.Matrix4().extractRotation(c.matrixWorld),look=new T.Vector3(0,0,-1).applyMatrix4(R).add(e),up=new T.Vector3(0,1,0).applyMatrix4(R);
-    m.position.set(e.x,-e.y,e.z);m.up.set(up.x,-up.y,up.z);m.lookAt(look.x,-look.y,look.z);m.near=c.near;m.far=q.mfar;m.fov=c.fov;m.aspect=c.aspect;m.updateProjectionMatrix();m.updateMatrixWorld();m.layers.set(0);if(q.layers)m.layers.enable(LAYER_DETAIL);
+    m.position.set(e.x,-e.y,e.z);m.up.set(up.x,-up.y,up.z);m.lookAt(look.x,-look.y,look.z);m.near=c.near;m.far=q.mfar;m.fov=Math.min(100,c.fov);m.aspect=c.aspect;m.updateProjectionMatrix();m.updateMatrixWorld();m.layers.set(0);if(q.layers)m.layers.enable(LAYER_DETAIL);
     U.uReflM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
     const gv=this.ground?.visible;if(this.ground)this.ground.visible=false;g.setRenderTarget(this.refl);g.render(s,m);if(this.ground)this.ground.visible=gv}
     const e=new T.Vector3().setFromMatrixPosition(c.matrixWorld);g.shadowMap.needsUpdate=!q.half||this.frame%2===0||this.frame<3;
