@@ -32,12 +32,12 @@ export class Game{
     if(this.carId!==save.car)this.setCar(save.car);this.v.nitro=.6;
     if(mode==='race'||mode==='time'){const T0=this.trk=circuits.find(c=>c.id===arg),N=T0.line.length,back=mode==='race'?26:8,NL=N,i=N-back,t=T0.tan[i];const o=mode==='race'?-1.9:0;this.place(T0.line[i][0]+t[1]*o,T0.line[i][1]-t[0]*o,Math.atan2(t[0],t[1]));this.pr={idx:i,lap:0};this.lapT=0;this.fx.setLine(T0);this.fx.chev.visible=save.set.line;
       if(mode==='race')this.addRivals(T0,5,.95,1.9,k=>N-6-k*4);this.count=3.6;this.hud.hint(mode==='race'?T0.laps+' laps. Follow the arrows. Red means brake.':this.input.touch?'Cross the line to start the clock.':'Cross the line to start the clock. R returns you to the track.',7)}
-    else{this.fx.setLine(null);if(mode==='free'){this.place(...(SPAWNS.find(s=>s.id===arg)||SPAWNS[0]).at);this.addRivals(circuits[0],3,-1.1,0,k=>120+k*190);for(const r of this.rivals)r.cruise=17+Math.random()*7;this.hud.hint(this.input.touch?'Slide your left thumb to steer. Tap Drift in a corner.':'W to drive. Turn in and tap Space to drift.',8)}
+    else{this.fx.setLine(null);if(mode==='free'){this.place(...(SPAWNS.find(s=>s.id===arg)||SPAWNS[0]).at);this.addRivals(circuits[0],3,-1.1,0,k=>120+k*190);for(const r of this.rivals)r.cruise=17+Math.random()*7;this.hud.hint(this.input.touch?'Left thumb steers. Hold Gas. Slide onto Drift in a corner.':'W to drive. Turn in and tap Space to drift.',8)}
       else if(mode==='drift'){this.place(-280,158,1.75);this.limit=120;this.count=3.6;this.hud.hint('Link slides without straightening up. The multiplier keeps growing.',8)}
       else{const c=this.ch=CHALLENGES.find(c=>c.id===arg);this.place(...c.place);this.limit=c.time;this.count=3.6;this.hud.hint(c.goal,9)}}
     this.v.nitro=.6;this.state='drive';this.input.live=true;this.hud.show(true);this.hud.msg('');this.fade();this.cd=null}
   restart(){this.start(...this.args)}
-  pause(){if(this.state!=='drive')return;this.state='pause';this.hud.show(false);this.input.live=false;this.input.k={};ui.pause()}
+  pause(){if(this.state!=='drive')return;this.state='pause';this.hud.show(false);this.input.live=false;this.input.k={};this.input.release?.();ui.pause()}
   resume(){if(this.mode){ui.close();this.hud.show(true);this.state='drive';this.input.live=true}}
   resetCar(){if(this.state!=='drive'||this.count>0)return;const v=this.v;let p,q;if(this.trk){const i=this.pr.idx;p=this.trk.line[i];q=this.trk.tan[i]}else{let b=null,bd=1e9;for(const r of roads){const i=nearest(r.line,v.x,v.z),d=Math.hypot(r.line[i][0]-v.x,r.line[i][1]-v.z)-r.hw;if(d<bd){bd=d;b=[r,i]}}const L=b[0].line,i=clamp(b[1],1,L.length-2),a=L[i-1],c=L[i+1],l=Math.hypot(c[0]-a[0],c[1]-a[1]);p=dist(v.x,v.z)<-4?[v.x,v.z]:L[i];q=[(c[0]-a[0])/l,(c[1]-a[1])/l];if(q[0]*Math.sin(v.yaw)+q[1]*Math.cos(v.yaw)<0)q=[-q[0],-q[1]]}
     this.score.end(true);this.place(p[0],p[1],Math.atan2(q[0],q[1]));this.fade()}
@@ -69,7 +69,7 @@ export class Game{
     const a=L[this.ri],b=L[this.ri+1],k=clamp(this.rf/a.dt),v=this.v,m=n=>lerp(a[n],b[n],k);Object.assign(v,b,{events:[],shiftT:0});for(const n of['x','z','vx','vz','roll','pitch','steer','speed'])v[n]=m(n);let d=b.yaw-a.yaw;if(d>3)d-=6.283;if(d<-3)d+=6.283;v.yaw=a.yaw+d*k;v.wheelRot=a.wheelRot.map((w,i)=>lerp(w,b.wheelRot[i],k));
     this.rivals.forEach((r,i)=>{const p=a.o[i],q=b.o[i];if(p&&q)Object.assign(r.v,{x:lerp(p[0],q[0],k),z:lerp(p[1],q[1],k),yaw:q[2],steer:q[3]})});this.rt+=dt/.45;return true}
 
-  finish(r){this.finished=r;this.state='result';this.input.live=false;this.input.k={};this.hud.show(false);store();ui.result(r);this.ri=0;this.rf=0;this.rt=0;this.rig.shot=-1;this.audio.ui('bank');this.fade()}
+  finish(r){this.finished=r;this.state='result';this.input.live=false;this.input.k={};this.input.release?.();this.hud.show(false);store();ui.result(r);this.ri=0;this.rf=0;this.rt=0;this.rig.shot=-1;this.audio.ui('bank');this.fade()}
   rank(){const N=this.trk.line.length,me=this.pr.lap*N+this.pr.idx;return 1+this.rivals.filter(r=>(r.end!==undefined)||r.d.lap*N+r.d.idx>me).length}
   rules(dt){
     const v=this.v,s=this.score,h=this.hud,m=this.mode.id,st=this.st;this.t+=dt;

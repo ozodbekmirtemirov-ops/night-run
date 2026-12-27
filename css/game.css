@@ -115,3 +115,9 @@ body.rot{--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);
  body.touch .modes{width:100%;max-width:none;grid-template-columns:1fr 1fr}body.touch .title{font-size:31px}
  body.touch .gar{gap:4px 16px}body.touch .gar footer{flex-wrap:nowrap;gap:7px}body.touch .cars{flex-wrap:nowrap}body.touch .cars button{font-size:15px;padding:6px 11px;min-height:44px}body.touch .cars button small{font-size:12px}body.touch .gar footer .btn{font-size:17px;padding:9px 15px;min-height:44px;white-space:nowrap}
 }
+
+/* right thumb: Gas and Drift side by side, Brake and Nitro above */
+body.touch #tb,body.touch.manualgas #tb{display:block!important;width:214px;height:182px;pointer-events:auto;touch-action:none}body.touch #touch #tb button{position:absolute;margin:0;display:grid!important;place-items:center;border-radius:50%!important}
+body.touch.manualgas #touch #tb #t-gas{right:0;bottom:0;width:104px!important;height:104px!important;font-size:25px;background:rgba(40,96,62,.62)}body.touch.manualgas #touch #tb #t-drift{right:114px;bottom:0;width:92px!important;height:92px!important}
+body.touch.manualgas #touch #tb [data-k=down]{right:112px;bottom:102px;width:68px;height:68px;font-size:17px}body.touch.manualgas #touch #tb [data-k=nitro]{right:26px;bottom:114px;width:64px;height:64px}
+body.touch:not(.manualgas) #touch #tb #t-gas{display:none!important}body.touch:not(.manualgas) #touch #tb #t-drift{right:0;bottom:0}body.touch:not(.manualgas) #touch #tb [data-k=down]{right:114px;bottom:0;width:72px;height:72px}body.touch:not(.manualgas) #touch #tb [data-k=nitro]{right:20px;bottom:114px;width:64px;height:64px}
