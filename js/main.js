@@ -7,7 +7,7 @@ try{
   await Promise.race([document.fonts?.ready,new Promise(r=>setTimeout(r,1500))]);
   await step(34,'Starting the renderer');const R=new Renderer(document.getElementById('view'));
   await step(48,'Building the city');const city=new City(R.scene);R.ground=city.groundMesh;
-  await step(72,'Preparing the car');const q=new URLSearchParams(location.search).get('q');R.auto=save.set.quality==='auto';R.setQuality(q||(R.auto?(document.body.classList.contains('touch')?'medium':'high'):save.set.quality));
+  await step(72,'Preparing the car');const q=new URLSearchParams(location.search).get('q');R.auto=save.set.quality==='auto';const gl=R.gl.getContext(),ex=gl.getExtension('WEBGL_debug_renderer_info'),gpu=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):'';R.start=/Intel|Iris|UHD|Mali|Adreno|PowerVR|SwiftShader|llvmpipe/i.test(gpu)||document.body.classList.contains('touch')?'low':'high';R.setQuality(q||(R.auto?R.start:save.set.quality));
   const fx=new Effects(R.scene,city),audio=new AudioEngine();let game;const input=new Input(e=>game?.key_(e));game=new Game(R,city,fx,audio,new Hud(),input);
   for(const b of document.querySelectorAll('#tt button'))b.onclick=()=>({cam:()=>game.camNext(),reset:()=>game.resetCar(),pause:()=>game.pause()})[b.dataset.t]();for(const n of['touchend','click'])addEventListener(n,()=>audio.start(),{passive:true});addEventListener('contextmenu',e=>e.preventDefault());
   const view=document.getElementById('view');let px=null;addEventListener('pointerdown',e=>{audio.start();if(e.target===view||e.target.classList?.contains('gar'))px=e.clientX});addEventListener('pointermove',e=>{if(px!==null){game.drag=-(e.clientX-px)*.006;px=e.clientX}});addEventListener('pointerup',()=>px=null);

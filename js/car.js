@@ -68,8 +68,8 @@ function cabinGeo(S,nz,nu){
 
 // ---- wheels
 export const RIMS=['Kogarasu 10','Mesh RS','Star Five','Turbine','Deep Dish'];
-function wheelGeo(S,rim,col,front){
-  const R=S.wr,w=S.ww[front?0:1],P=[],h=w/2,rr=R*.735,shape=(pts,c,m,r,g=0)=>P.push(part(new T.LatheGeometry(pts.map(p=>new T.Vector2(p[0],p[1])),36).rotateZ(-PI/2),c,m,r,g));
+function wheelGeo(S,rim,col,front,hi=1){
+  const R=S.wr,w=S.ww[front?0:1],P=[],h=w/2,rr=R*.735,shape=(pts,c,m,r,g=0)=>P.push(part(new T.LatheGeometry(pts.map(p=>new T.Vector2(p[0],p[1])),hi?36:18).rotateZ(-PI/2),c,m,r,g));
   shape([[rr*.98,-h*.9],[R*.84,-h],[R*.94,-h*.98],[R*.99,-h*.84],[R,-h*.6],[R,-h*.42],[R*.985,-h*.4],[R*.985,-h*.35],[R,-h*.33],[R,-h*.03],[R*.985,-h*.02],[R*.985,h*.02],[R,h*.03],[R,h*.33],[R*.985,h*.35],[R*.985,h*.4],[R,h*.42],[R,h*.6],[R*.99,h*.84],[R*.94,h*.98],[R*.84,h],[rr*.98,h*.9]],'#0d0d0f',0,.82);
   shape([[rr*.93,-h*.86],[rr*.88,-h*.4],[rr*.86,h*.3],[rr*.93,h*.86]].reverse(),'#1a1a1d',.8,.45);shape([[rr*.93,h*.8],[rr*1.0,h*.9],[rr*1.015,h*.99],[rr*.985,h*1.02],[rr*.95,h*.96],[rr*.92,h*.8]],col,.92,.2);
   const spoke=(n,f)=>{for(let i=0;i<n;i++)for(const g of f(i))P.push(part(g.rotateX(i/n*2*PI),col,.92,.24))};
@@ -82,10 +82,10 @@ function wheelGeo(S,rim,col,front){
   else if(rim===3)spoke(14,()=>[sp(.045,rr*.95,.022,.038,.02,f*.66,f*.95,.05,.02)]);
   else{spoke(6,()=>[sp(.03,rr*.78,.06,.05,.03,f*.1,f*.3)]);shape([[rr*.74,h*.2],[rr*.82,h*.35],[rr*.95,h*.95]].reverse(),col,.95,.12);for(let i=0;i<24;i++)P.push(part(cyl(.006,.006,.012,6).rotateZ(PI/2).translate(h*.33,rr*.79,0).rotateX(i/24*2*PI),'#d9d9dc',.9,.2))}
   const hub=rim===4?h*.12:f*.62;P.push(part(cyl(.06,.075,.05,20).rotateZ(-PI/2).translate(hub,0,0),col,.9,.25),part(cyl(.028,.032,.03,16).rotateZ(-PI/2).translate(hub+.03,0,0),'#6d1028',.6,.25));
-  for(let i=0;i<5;i++)P.push(part(cyl(.008,.008,.02,6).rotateZ(PI/2).translate(hub+.028,.045,0).rotateX(i/5*2*PI),'#cfcfd4',.95,.2));
+  if(hi)for(let i=0;i<5;i++)P.push(part(cyl(.008,.008,.02,6).rotateZ(PI/2).translate(hub+.028,.045,0).rotateX(i/5*2*PI),'#cfcfd4',.95,.2));
   // vented brake disc
   const dx=-h*.12;P.push(part(cyl(rr*.8,rr*.8,.026,40).rotateZ(PI/2).translate(dx,0,0),'#77787d',.95,.32),part(cyl(rr*.36,rr*.38,.05,20).rotateZ(PI/2).translate(dx,0,0),'#222226',.6,.5));
-  for(let i=0;i<30;i++)P.push(part(cyl(.0065,.0065,.029,5).rotateZ(PI/2).translate(dx,rr*(.5+.09*(i%3)),0).rotateX(i/30*2*PI),'#0b0b0c',.2,.8));
+  if(hi)for(let i=0;i<30;i++)P.push(part(cyl(.0065,.0065,.029,5).rotateZ(PI/2).translate(dx,rr*(.5+.09*(i%3)),0).rotateX(i/30*2*PI),'#0b0b0c',.2,.8));
   return merge(P)}
 const caliperGeo=(S,col)=>{const rr=S.wr*.735,g=new T.TorusGeometry(rr*.66,.04,8,14,PI*.42).rotateY(PI/2);g.scale(1.55,1,1);const L=new T.CylinderGeometry(rr*.83,rr*.83,.1,20,1,false,0,PI*.42).rotateZ(PI/2);return merge([part(g,col,.25,.3,.12)])};
 
@@ -260,7 +260,7 @@ export class CarModel{
     const S=this.S;L=this.look=this.def.locked?{...L,paint:this.def.look.paint}:{...L};this.u.uPaint.value.set(L.paint);this.u.uTint.value=L.tint;this.u.uKit.value=L.kit?1:0;
     if(this.trim){this.body.remove(this.trim);this.trim.geometry.dispose()}this.trim=new T.Mesh(merge(trimGeo(S,L,this.detail)),this.lampMat);this.trim.castShadow=true;this.trim.receiveShadow=true;this.body.add(this.trim);
     for(const w of this.wheels){this.group.remove(w);w.children.forEach(c=>c.children.forEach(m=>m.geometry.dispose()))}this.wheels=[];
-    const gF=wheelGeo(S,L.rim,L.wheel,true),gR=wheelGeo(S,L.rim,L.wheel,false),ca=caliperGeo(S,'#c01226');
+    const gF=wheelGeo(S,L.rim,L.wheel,true,this.detail),gR=wheelGeo(S,L.rim,L.wheel,false,this.detail),ca=caliperGeo(S,'#c01226');
     [[1,0],[-1,0],[1,1],[-1,1]].forEach(([s,i])=>{const h=new T.Group(),spin=new T.Group(),z=S.wb[i],w=S.ww[i];h.position.set(s*(S.w(z)-w/2-.012),S.axY,z);const m=new T.Mesh(i?gR:gF,uber);m.castShadow=true;if(s<0)m.rotation.y=PI;spin.add(m);const c=new T.Mesh(ca,uber);c.position.x=s*w*.02;c.rotation.x=i?PI*.32:PI*.78;const cg=new T.Group();cg.add(c);h.add(spin,cg);h.userData={spin,s,front:!i,y:S.axY};this.group.add(h);this.wheels.push(h)});
     this.swMesh&&(this.swMesh.visible=true);if(this.glow)this.applyGlow()}
   applyGlow(){this.glow.visible=!!this.look.glowOn;this.glow.material.uniforms.c.value.set(this.look.glow).multiplyScalar(.6)}

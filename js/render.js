@@ -6,12 +6,12 @@ import {clamp,damp} from './util.js';
 
 export const U={uLight:{value:null},uSdf:{value:null},uNoise:{value:null},uNrm:{value:null},uRefl:{value:null},uReflM:{value:new T.Matrix4()},uReflOn:{value:0},uCube:{value:null},uTime:{value:0},uWet:{value:1},uCubeOn:{value:1}};
 export const QUALITY={
-  low:{scale:.92,refl:.3,cube:64,cubeEvery:6,steps:7,ao:0,shadow:1024,msaa:0,blur:0,part:160,cap:1.5e6},
-  medium:{scale:1,refl:.4,cube:128,cubeEvery:3,steps:10,ao:0,shadow:1024,msaa:0,blur:1,part:260,cap:2.1e6},
-  high:{scale:1,refl:.5,cube:192,cubeEvery:2,steps:14,ao:1,shadow:2048,msaa:4,blur:1,part:420,cap:3.7e6},
-  ultra:{scale:1.3,refl:.75,cube:256,cubeEvery:1,steps:22,ao:1,shadow:4096,msaa:4,blur:1,part:420,cap:9e6},
+  low:{scale:1,refl:.34,cube:64,cubeEvery:8,steps:6,ao:0,shadow:1024,msaa:0,blur:0,part:160,cap:.92e6,lod:.5,half:1,headSh:0,mfar:260,layers:0},
+  medium:{scale:1,refl:.4,cube:128,cubeEvery:3,steps:10,ao:0,shadow:1024,msaa:0,blur:1,part:260,cap:1.5e6,lod:.7,half:1,headSh:0,mfar:380,layers:0},
+  high:{scale:1,refl:.5,cube:192,cubeEvery:2,steps:14,ao:1,shadow:2048,msaa:4,blur:1,part:420,cap:3e6,lod:1,half:0,headSh:1,mfar:800,layers:1},
+  ultra:{scale:1.3,refl:.75,cube:256,cubeEvery:1,steps:22,ao:1,shadow:4096,msaa:4,blur:1,part:420,cap:9e6,lod:1.3,half:0,headSh:1,mfar:900,layers:1},
 };
-export const LAYER_NOREFL=1;
+export const LAYER_NOREFL=1,LAYER_DETAIL=2; // 1: never mirrored, 2: mirrored only on high quality
 
 const PARS=`
 varying vec3 vWP;uniform sampler2D uLight,uSdf,uNoise,uNrm,uRefl;uniform samplerCube uCube;uniform float uTime,uReflOn,uWet,uCubeOn;
@@ -98,7 +98,7 @@ export class Renderer{
     r.outputColorSpace=T.LinearSRGBColorSpace;
     noiseTextures();
     this.scene=new T.Scene();this.scene.fog=new T.FogExp2(0x0b0c18,.0017);
-    this.cam=new T.PerspectiveCamera(60,1,.12,2600);this.cam.layers.enable(LAYER_NOREFL);
+    this.cam=new T.PerspectiveCamera(60,1,.12,2600);this.cam.layers.enable(LAYER_NOREFL);this.cam.layers.enable(LAYER_DETAIL);
     this.mirror=new T.PerspectiveCamera();this.fsScene=new T.Scene();this.fsCam=new T.Camera();
     const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));this.fs=new T.Mesh(g);this.fs.frustumCulled=false;this.fsScene.add(this.fs);
     // lights: one key light that follows the nearest street lamp, one headlight, weak sky
@@ -168,10 +168,10 @@ export class Renderer{
     if(this.key.shadow.mapSize.x!==q.shadow){this.key.shadow.mapSize.set(q.shadow,q.shadow);this.key.shadow.map?.dispose();this.key.shadow.map=null}
     if(q.cube){if(!this.cubeRT||this.cubeRT.width!==q.cube){this.cubeRT?.dispose();this.cubeRT=new T.WebGLCubeRenderTarget(q.cube,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});this.cubeCam=new T.CubeCamera(.4,900,this.cubeRT);this.cubeCam.coordinateSystem=T.WebGLCoordinateSystem;this.cubeCam.updateCoordinateSystem();this.scene.add(this.cubeCam);U.uCube.value=this.cubeRT.texture;this.cubeFace=0;this.cubeFull=true}U.uCubeOn.value=1}
     else{U.uCubeOn.value=0;U.uCube.value=this.dummyCube}
-    this.fin.uniforms.blurOn.value=q.blur;this.dyn=1;this.resize()}
+    this.head.castShadow=!!q.headSh;this.lod=q.lod;this.mirrorOK=false;this.fin.uniforms.blurOn.value=q.blur;this.dyn=1;this.resize()}
   resize(){
-    const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,2);this.gl.setPixelRatio(1);this.gl.setSize(Math.round(w*dpr),Math.round(h*dpr),false);
-    let s=this.q.scale*this.dyn*dpr;s*=Math.min(1,Math.sqrt(this.q.cap/(w*h*s*s)));s=Math.max(s,Math.min(1,dpr)*.85);const W=Math.max(64,Math.round(w*s)),H=Math.max(64,Math.round(h*s)),mk=(w,h,o={})=>new T.WebGLRenderTarget(Math.max(1,w|0),Math.max(1,h|0),{type:T.HalfFloatType,depthBuffer:false,...o});
+    const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
+    let s=this.q.scale*this.dyn*dpr;s*=Math.min(1,Math.sqrt(this.q.cap/(w*h*s*s)));s=Math.max(s,Math.min(1,dpr)*.85);const W=Math.max(64,Math.round(w*s)),H=Math.max(64,Math.round(h*s));this.gl.setPixelRatio(1);this.gl.setSize(W,H,false);this.mirrorOK=false;const mk=(w,h,o={})=>new T.WebGLRenderTarget(Math.max(1,w|0),Math.max(1,h|0),{type:T.HalfFloatType,depthBuffer:false,...o});
     for(const t of[this.main,this.ldr,this.half,this.refl,...(this.mip||[]),...(this.mup||[])])t?.dispose();
     this.main=mk(W,H,{depthBuffer:true,samples:this.q.msaa});this.main.depthTexture=new T.DepthTexture(W,H,T.UnsignedIntType);
     this.ldr=mk(W,H,{type:T.UnsignedByteType,minFilter:T.LinearFilter});this.half=mk(W/2,H/2);this.refl=mk(W*this.q.refl,H*this.q.refl,{depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
@@ -179,21 +179,22 @@ export class Renderer{
     U.uRefl.value=this.refl.texture;this.cam.aspect=w/h;this.cam.updateProjectionMatrix();this.fin.uniforms.res.value.set(W,H);this.W=W;this.H=H}
   pass(mat,target){this.fs.material=mat;this.gl.setRenderTarget(target);this.gl.render(this.fsScene,this.fsCam)}
   adapt(dt){ // when frames drop, effects go first; the picture itself stays sharp
-    if(!this.auto||dt>.3)return;this.avg=damp(this.avg??.016,dt,1.2,dt);this.adT=(this.adT||0)+dt;if(this.adT<3)return;
+    if(!this.auto||dt>.3)return;if(this.qname==='low'&&!this.upped&&this.avg<.0128&&this.adT>7){this.upped=1;this.adT=0;this.setQuality('medium');return}this.avg=damp(this.avg??.016,dt,1.2,dt);this.adT=(this.adT||0)+dt;if(this.adT<3)return;
     if(this.avg>.0225){this.adT=0;const n={ultra:'high',high:'medium',medium:'low'}[this.qname];if(n)this.setQuality(n);else if(this.dyn>.87){this.dyn=.86;this.resize()}this.avg=.017}}
   render(dt){
     const g=this.gl,s=this.scene,c=this.cam,q=this.q;this.frame++;g.info.reset();c.updateMatrixWorld();
-    U.uReflOn.value=0;U.uRefl.value=this.black;g.shadowMap.needsUpdate=true;
+    U.uReflOn.value=0;U.uRefl.value=this.black;g.shadowMap.needsUpdate=false;
     // live reflections for the cars, one cube face per frame
     if(q.cube&&(this.cubeFull||this.frame%q.cubeEvery===0)){
       this.cubeCam.position.copy(this.focus);this.cubeCam.updateMatrixWorld(true);const hide=this.cubeHide?.visible;if(this.cubeHide)this.cubeHide.visible=false;const cubeOn=U.uCubeOn.value;U.uCubeOn.value=0;U.uCube.value=this.dummyCube;
       for(let k=0;k<(this.cubeFull?6:1);k++){g.setRenderTarget(this.cubeRT,this.cubeFace);g.render(s,this.cubeCam.children[this.cubeFace]);this.cubeFace=(this.cubeFace+1)%6}
       if(this.cubeHide)this.cubeHide.visible=hide;this.cubeFull=false;U.uCube.value=this.cubeRT.texture;U.uCubeOn.value=cubeOn}
     // planar reflection about y=0
-    const m=this.mirror,e=new T.Vector3().setFromMatrixPosition(c.matrixWorld),R=new T.Matrix4().extractRotation(c.matrixWorld),look=new T.Vector3(0,0,-1).applyMatrix4(R).add(e),up=new T.Vector3(0,1,0).applyMatrix4(R);
-    m.position.set(e.x,-e.y,e.z);m.up.set(up.x,-up.y,up.z);m.lookAt(look.x,-look.y,look.z);m.near=c.near;m.far=900;m.projectionMatrix.copy(c.projectionMatrix);m.projectionMatrixInverse.copy(c.projectionMatrixInverse);m.updateMatrixWorld();m.layers.set(0);
+    if(!q.half||!this.mirrorOK||this.frame%2){this.mirrorOK=true;const m=this.mirror,e=new T.Vector3().setFromMatrixPosition(c.matrixWorld),R=new T.Matrix4().extractRotation(c.matrixWorld),look=new T.Vector3(0,0,-1).applyMatrix4(R).add(e),up=new T.Vector3(0,1,0).applyMatrix4(R);
+    m.position.set(e.x,-e.y,e.z);m.up.set(up.x,-up.y,up.z);m.lookAt(look.x,-look.y,look.z);m.near=c.near;m.far=q.mfar;m.fov=c.fov;m.aspect=c.aspect;m.updateProjectionMatrix();m.updateMatrixWorld();m.layers.set(0);if(q.layers)m.layers.enable(LAYER_DETAIL);
     U.uReflM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
-    const gv=this.ground?.visible;if(this.ground)this.ground.visible=false;g.setRenderTarget(this.refl);g.render(s,m);if(this.ground)this.ground.visible=gv;
+    const gv=this.ground?.visible;if(this.ground)this.ground.visible=false;g.setRenderTarget(this.refl);g.render(s,m);if(this.ground)this.ground.visible=gv}
+    const e=new T.Vector3().setFromMatrixPosition(c.matrixWorld);g.shadowMap.needsUpdate=!q.half||this.frame%2===0||this.frame<3;
     U.uReflOn.value=1;U.uRefl.value=this.refl.texture;g.setRenderTarget(this.main);g.render(s,c);
     // volumetrics + AO
     const v=this.vol.uniforms;v.tD.value=this.main.depthTexture;v.VP.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);v.iVP.value.copy(v.VP.value).invert();v.cam.value.copy(e);v.l0.value.copy(this.lights[0]);v.l1.value.copy(this.lights[1]);v.ld.value.copy(this.lightDir);v.headOn.value=this.head.intensity>1?1:0;this.pass(this.vol,this.half);

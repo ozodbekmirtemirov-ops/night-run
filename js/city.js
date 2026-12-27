@@ -5,7 +5,7 @@ import {HALF,N,sdf,dist,grad,roads,road,pads,isWater,tunnel,garage,circuits,inTu
 import {FACADE} from './facade.js';
 import {districts,foliage} from './districts.js';
 import {rng,clamp,lerp,smooth,pick} from './util.js';
-import {U,patch,uber,part,merge,box,cyl,LAYER_NOREFL} from './render.js';
+import {U,patch,uber,part,merge,box,cyl,LAYER_NOREFL,LAYER_DETAIL} from './render.js';
 const R=rng(20260227),TAU=Math.PI*2;
 const M4=(x,y,z,ry=0,sx=1,sy=1,sz=1,rx=0,rz=0)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')),new T.Vector3(sx,sy,sz));
 
@@ -29,6 +29,8 @@ function atlas(){
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
 const uvV=i=>[(i%16)/16,1-((i>>4)+1)*.25,1/16,.25], uvH=i=>[(i%4)/4,1-.5-((i>>2)+1)*.125,.25,.125];
 
+// props that always show up in the wet road; the rest only on high quality
+const BIG=new Set(['lamp','lampCool','mast','tower','bulb','canopy','tubeWarm','tubeCool','tubeRed','slab','gantry','torii','toro','string','stand','arch','crane','deck','ship','mastTower','warehouse','vending','lantern','shelter']);
 export class City{
   constructor(scene){
     this.scene=scene;this.g=new T.Group();scene.add(this.g);this.cells=[];this.lampPos=[];this.obstacles=[];this.items={};this.blink=[];this.cones=[];
@@ -41,9 +43,9 @@ export class City{
   rect(x,z,w,d,ry,set){const s=Math.sin(ry),c=Math.cos(ry);for(let u=-w/2;u<=w/2+.01;u+=Math.min(2,w/4))for(let v=-d/2;v<=d/2+.01;v+=Math.min(2,d/4)){const X=x+c*u+s*v,Z=z-s*u+c*v,i=Math.floor((X+HALF)/2),j=Math.floor((Z+HALF)/2);if(i<0||j<0||i>=HALF||j>=HALF)return true;if(set)this.occ[j*HALF+i]=1;else if(this.occ[j*HALF+i]||dist(X,Z)<3||isWater(X,Z))return true}return false}
   // instanced groups per 320 m cell
   inst(geo,mat,list,{shadow=false,recv=true,far=0,attrs=null,refl=true}={}){
-    const B=new Map();for(const it of list){const e=it[0].elements,k=Math.floor((e[12]+HALF)/320)*9+Math.floor((e[14]+HALF)/320);B.has(k)||B.set(k,[]);B.get(k).push(it)}
+    const B=new Map(),cs=far?(far<=300?120:180):230;for(const it of list){const e=it[0].elements,k=Math.floor((e[12]+HALF)/cs)*99+Math.floor((e[14]+HALF)/cs);B.has(k)||B.set(k,[]);B.get(k).push(it)}
     for(const L of B.values()){let g=geo;if(attrs){g=geo.clone();for(const[n,s]of attrs){const a=new Float32Array(L.length*s);L.forEach((it,i)=>a.set(it[1][n],i*s));g.setAttribute(n,new T.InstancedBufferAttribute(a,s))}}
-      const m=new T.InstancedMesh(g,mat,L.length);L.forEach((it,i)=>m.setMatrixAt(i,it[0]));m.castShadow=shadow;m.receiveShadow=recv;m.computeBoundingSphere();if(!refl)m.layers.set(LAYER_NOREFL);this.g.add(m);if(far)this.cells.push([m,far]);m.matrixAutoUpdate=false}}
+      const m=new T.InstancedMesh(g,mat,L.length);L.forEach((it,i)=>m.setMatrixAt(i,it[0]));m.castShadow=shadow;m.receiveShadow=recv;m.computeBoundingSphere();if(!refl)m.layers.set(LAYER_NOREFL);else if(refl===2)m.layers.set(LAYER_DETAIL);this.g.add(m);if(far)this.cells.push([m,far]);m.matrixAutoUpdate=false}}
   build(){
     this.tunnelParts();this.bridge();this.station();this.parking();this.drift();districts(this);this.streets();this.buildings();this.props();this.skyline();
     this.barriers();this.signMesh();this.emit();this.lightmap();this.ground();this.markings();this.sky()}
@@ -174,8 +176,8 @@ export class City{
         if(hw&&i%8===0)this.add('reflector',M4(a[0]+G[i][0]*.24,.62,a[1]+G[i][1]*.24,Math.atan2(-G[i][0],-G[i][1])));
         if(wat){const A=V(a,G[i],[.5,.05]),B=V(b,G[i+1],[.5,.05]),D=V(b,G[i+1],[1.4,-5]),E=V(a,G[i],[1.4,-5]);(this.skirt??=[]).push(...A,...B,...D,...A,...D,...E)}}}
     // split into cells for culling
-    const cell=new Map();for(let i=0;i<pos.length;i+=9){const k=Math.floor((pos[i]+HALF)/320)*9+Math.floor((pos[i+2]+HALF)/320);cell.has(k)||cell.set(k,[]);cell.get(k).push(i)}
-    for(const L of cell.values()){const g=new T.BufferGeometry();for(const[n,v]of[['position',pos],['normal',nor],['color',col],['aMat',mat]]){const a=new Float32Array(L.length*9);L.forEach((i,k)=>{for(let j=0;j<9;j++)a[k*9+j]=v[i+j]});g.setAttribute(n,new T.BufferAttribute(a,3))}const m=new T.Mesh(g,uber);m.castShadow=m.receiveShadow=true;this.g.add(m)}
+    const cell=new Map();for(let i=0;i<pos.length;i+=9){const k=Math.floor((pos[i]+HALF)/150)*99+Math.floor((pos[i+2]+HALF)/150);cell.has(k)||cell.set(k,[]);cell.get(k).push(i)}
+    for(const L of cell.values()){const g=new T.BufferGeometry();for(const[n,v]of[['position',pos],['normal',nor],['color',col],['aMat',mat]]){const a=new Float32Array(L.length*9);L.forEach((i,k)=>{for(let j=0;j<9;j++)a[k*9+j]=v[i+j]});g.setAttribute(n,new T.BufferAttribute(a,3))}const m=new T.Mesh(g,uber);m.castShadow=m.receiveShadow=true;g.computeBoundingSphere();m.boundingSphere=g.boundingSphere;m.layers.set(LAYER_DETAIL);this.cells.push([m,460]);this.g.add(m)}
     if(this.skirt){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.skirt,3));g.computeVertexNormals();const m=new T.Mesh(g,patch(new T.MeshStandardMaterial({color:0x2a2a30,side:T.DoubleSide,roughness:.9}),{key:'skirt'}));m.layers.set(LAYER_NOREFL);this.g.add(m)}}
 
   signMesh(){
@@ -203,14 +205,14 @@ export class City{
     G.canopy=[merge([part(box(32,.9,18,0,5.5,0),'#c9c4bd',.1,.5),...[[32.2,.14,0,9.06],[32.2,.14,0,-9.06],[.14,18.2,16.06,0],[.14,18.2,-16.06,0]].map(([w,d,x,z])=>part(box(w,.12,d,x,5.08,z),'#ff6a2a',0,.5,5)),...[-10,-3.4,3.4,10].flatMap(x=>[-5,0,5].map(z=>part(box(2.4,.05,.9,x,5.01,z),'#f2f6ff',0,.4,9))),...[[-13,-5],[13,-5],[-13,5],[13,5]].map(([x,z])=>part(box(.6,5.1,.6,x,2.55,z),'#d8d4cc',.2,.4)),...[-8,0,8].map(x=>part(box(3.4,.2,1.3,x,.1,0),'#8b8890',0,.8))]),{shadow:true}];
     G.pump=[merge([...[-.62,.62].flatMap(x=>[part(box(.78,1.75,.56,x,1.07,0),'#e2ded6',.1,.35),part(box(.8,.3,.58,x,1.78,0),'#8a1430',.1,.4,.5),part(box(.5,.3,.02,x,1.4,.29),'#9fe3ff',0,.3,2.4),part(box(.5,.3,.02,x,1.4,-.29),'#9fe3ff',0,.3,2.4),part(cyl(.03,.03,1,6,x+.44,1.1,.1),'#111',0,.6)])]),{shadow:true}];
     G.mast=[merge([part(cyl(.18,.3,15,10,0,7.5,0),'#5d6068',.6,.5),part(box(3.6,.14,.4,0,14.9,0),'#3b3d44',.5,.5),...[-1.4,-.5,.5,1.4].flatMap(x=>[.32,-.32].map(z=>part(box(.62,.42,.1,x,14.6,z,0,z>0?.5:-.5),'#fff0d8',0,.4,22)))]),{shadow:true}];
-    const tyre=(y,x=0,z=0)=>part(new T.TorusGeometry(.3,.13,7,14).rotateX(Math.PI/2).translate(x,y,z),'#17171a',0,.85);
+    const tyre=(y,x=0,z=0)=>part(new T.TorusGeometry(.3,.13,5,9).rotateX(Math.PI/2).translate(x,y,z),'#17171a',0,.85);
     G.tyres=[merge([...[0,1,2,3].flatMap(k=>[0,1,2,3,4,5].map(i=>tyre(.13+k*.25,Math.cos(i/6*TAU)*.95,Math.sin(i/6*TAU)*.95))),part(cyl(.05,.05,3.4,8,0,1.7,0),'#ddd',.4,.4),part(box(1.3,.7,.03,.7,3,0),'#d2183f',0,.6,1.2)]),{shadow:true}];
     G.tyrewall=[merge([0,1,2].flatMap(k=>[-1.6,-.95,-.3,.35,1,1.65].map(x=>tyre(.13+k*.25,x)))),{shadow:true,far:220}];
     G.building=null;Object.assign(G,this.extra);
     G.roofbox=[merge([part(box(3.4,2.4,3,0,1.2,0),'#3b3a42',0,.9),part(box(.9,1.7,.05,.6,.95,1.53),'#22232a',.3,.6),part(box(3.6,.15,3.2,0,2.45,0),'#2b2a31',0,.9)]),{far:520}];
     G.ac=[merge([part(box(1.5,1.1,1,0,.7,0),'#8a8c92',.4,.6),part(cyl(.42,.42,.05,14,0,1.28,0),'#1f2025',.3,.6),part(box(1.5,1.1,1,1.8,.7,0),'#7c7e84',.4,.6),part(cyl(.42,.42,.05,14,1.8,1.28,0),'#1f2025',.3,.6)]),{far:360}];
     G.tank=[merge([part(cyl(1.25,1.25,2,14,0,2.4,0),'#77716c',0,.8),part(new T.ConeGeometry(1.35,.6,14).translate(0,3.7,0),'#514d4a',0,.8),...[[-.8,-.8],[.8,-.8],[-.8,.8],[.8,.8]].map(([x,z])=>part(box(.12,1.5,.12,x,.75,z),'#333',.4,.6))]),{far:420}];
-    G.antenna=[merge([part(cyl(.05,.16,10,6,0,5,0),'#6c6f77',.6,.5),part(box(1.6,.06,.06,0,6,0),'#6c6f77',.6,.5),part(box(.06,.06,1.2,0,7.4,0),'#6c6f77',.6,.5)]),{}];
+    G.antenna=[merge([part(cyl(.05,.16,10,6,0,5,0),'#6c6f77',.6,.5),part(box(1.6,.06,.06,0,6,0),'#6c6f77',.6,.5),part(box(.06,.06,1.2,0,7.4,0),'#6c6f77',.6,.5)]),{far:600}];
     G.acwall=[merge([part(box(.8,.56,.32),'#b3b0aa',.1,.7),part(new T.CylinderGeometry(.22,.22,.03,12).rotateX(Math.PI/2).translate(-.12,0,.17),'#2c2c30',.3,.6)]),{far:150}];
     G.vending=[merge([part(box(1.05,1.85,.72,0,.95,0),'#b9172f',.2,.35),part(box(.86,1.02,.03,0,1.26,.37),'#eaf4ff',0,.3,2.6),...[0,1,2].flatMap(r=>[-.3,-.1,.1,.3].map((x,i)=>part(cyl(.055,.055,.2,7,x,.92+r*.32,.385),['#d5203e','#1f64d2','#19a35b','#f0a020'][(i+r)%4],.3,.3,.5))),part(box(.6,.16,.03,0,.36,.37),'#111',0,.5)]),{far:220,shadow:true}];
     G.lantern=[merge([part(new T.SphereGeometry(.24,12,10).scale(1,1.25,1),'#ff3326',0,.6,2.6),part(cyl(.13,.13,.06,10,0,.3,0),'#111',0,.5),part(cyl(.13,.13,.06,10,0,-.3,0),'#111',0,.5)]),{far:200}];
@@ -224,7 +226,7 @@ export class City{
     G.post=[merge([part(box(.12,.86,.1,0,.43,0),'#85888f',.8,.45)]),{far:190}];G.reflector=[merge([part(box(.12,.12,.04),'#ffb347',0,.3,3.2)]),{far:260}];
     G.frame=[merge([part(box(1,.12,.12,0,.5,0),'#2b2b31',.4,.6),...[-.42,-.14,.14,.42].map(x=>part(box(.018,3,.16,x,1.4,.1),'#2b2b31',.4,.6))]),{far:400}];
     G.mastTower=[merge([...[0,1,2,3].flatMap(i=>{const a=i*Math.PI/2+Math.PI/4;return[0,1,2,3,4,5,6,7].map(k=>{const r0=7*(1-k/9)**1.35,r1=7*(1-(k+1)/9)**1.35,y0=k*11,y1=(k+1)*11,A=new T.Vector3(Math.cos(a)*r0,y0,Math.sin(a)*r0),B=new T.Vector3(Math.cos(a)*r1,y1,Math.sin(a)*r1),l=A.distanceTo(B),g=new T.BoxGeometry(.42,l,.42).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),B.clone().sub(A).normalize())).translate(...A.add(B).multiplyScalar(.5).toArray());return part(g,k%2?'#a8182f':'#d5cfc8',.2,.6,k%2?.5:.3)})}),...[1,2,3,4,5,6,7].flatMap(k=>{const r=7*(1-k/9)**1.35;return[part(box(r*1.5,.25,r*1.5,0,k*11,0),'#ff5a30',0,.6,1.6)]}),part(cyl(.15,.3,20,8,0,98,0),'#ddd',.3,.5,.4)]),{}];
-    for(const[k,v]of Object.entries(G))if(v&&this.items[k]&&(v[1].far&&v[1].far<200&&(v[1].refl=false),1))this.inst(v[0],uber,this.items[k].map(i=>[i[0]]),v[1]);
+    for(const[k,v]of Object.entries(G))if(v&&this.items[k]&&(BIG.has(k)||(v[1].refl=v[1].far&&v[1].far<250?false:v[1].refl??2),1))this.inst(v[0],uber,this.items[k].map(i=>[i[0]]),v[1]);
     // glowing tubes with their own colour
     const glow=new T.MeshBasicMaterial({color:0xffffff});glow.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aCol;varying vec3 vC;').replace('#include <begin_vertex>','#include <begin_vertex>\nvC=aCol;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vC;').replace('#include <color_fragment>','diffuseColor.rgb*=vC;')};
     this.inst(new T.BoxGeometry(.07,1,.07).translate(0,.5,0),glow,this.items.neonV,{attrs:[['aCol',3]]});
@@ -294,7 +296,7 @@ export class City{
       vec2 u=v.xz/(h+.16);float n=texture2D(uNoise,u*.045+uTime*.0006).b*.6+texture2D(uNoise,u*.13-uTime*.0009).b*.4;float cl=smoothstep(.42,.8,n)*smoothstep(.02,.2,h);c=mix(c,vec3(.085,.06,.09)*(.5+n),cl*.7);
       vec3 q=floor(v*260.);float s=fract(sin(dot(q,vec3(12.98,78.23,37.7)))*43758.5);c+=vec3(.7,.8,1.)*step(.9993,s)*(1.-cl)*smoothstep(.15,.4,h)*.5;gl_FragColor=vec4(c,1.);}`});
     const s=new T.Mesh(new T.SphereGeometry(1000,32,16),m);s.frustumCulled=false;s.renderOrder=-5;this.scene.add(s)}
-  update(cam,t){for(const[m,f]of this.cells){const b=m.boundingSphere;m.visible=Math.hypot(b.center.x-cam.x,b.center.z-cam.z)-b.radius<f}
+  update(cam,t,lod=1){for(const[m,f]of this.cells){const b=m.boundingSphere;m.visible=Math.hypot(b.center.x-cam.x,b.center.z-cam.z)-b.radius<f*lod}
     for(const q of this.trains)q.m.position.x=q.s*((((t*26+(q.s>0?0:700))%2100)+2100)%2100-1050);const F=zone(cam.x,cam.z);this.petals.geometry.instanceCount=F==='forest'?260:F==='port'?0:90;
     const k=.5+.5*Math.sin(t*2.4);this.beaconMat.color.setRGB(.4+9*k*k,.1*k,.2*k)}
   nearestLamp(x,z,out){let b=null,d=1e9;for(const l of this.lampPos){const q=(l[0]-x)**2+(l[1]-z)**2;if(q<d){d=q;b=l}}out.x=b[0];out.z=b[1];return Math.sqrt(d)}
