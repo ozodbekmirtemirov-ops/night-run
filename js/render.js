@@ -2,7 +2,7 @@
 // volumetric light, bloom, ambient occlusion, exposure and the final grade.
 import * as T from 'three';
 import {HALF} from './map.js';
-import {clamp,damp} from './util.js';
+import {clamp,damp,viewSize} from './util.js';
 
 export const U={uLight:{value:null},uSdf:{value:null},uNoise:{value:null},uNrm:{value:null},uRefl:{value:null},uReflM:{value:new T.Matrix4()},uReflOn:{value:0},uCube:{value:null},uTime:{value:0},uWet:{value:1},uCubeOn:{value:1}};
 export const QUALITY={
@@ -170,7 +170,7 @@ export class Renderer{
     else{U.uCubeOn.value=0;U.uCube.value=this.dummyCube}
     this.head.castShadow=!!q.headSh;this.lod=q.lod;this.mirrorOK=false;this.fin.uniforms.blurOn.value=q.blur;this.dyn=1;this.resize()}
   resize(){
-    const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
+    const[w,h]=viewSize(),dpr=Math.min(devicePixelRatio||1,2);
     let s=this.q.scale*this.dyn*dpr;s*=Math.min(1,Math.sqrt(this.q.cap/(w*h*s*s)));s=Math.max(s,Math.min(1,dpr)*.85);const W=Math.max(64,Math.round(w*s)),H=Math.max(64,Math.round(h*s));this.gl.setPixelRatio(1);this.gl.setSize(W,H,false);this.mirrorOK=false;const mk=(w,h,o={})=>new T.WebGLRenderTarget(Math.max(1,w|0),Math.max(1,h|0),{type:T.HalfFloatType,depthBuffer:false,...o});
     for(const t of[this.main,this.ldr,this.half,this.refl,...(this.mip||[]),...(this.mup||[])])t?.dispose();
     this.main=mk(W,H,{depthBuffer:true,samples:this.q.msaa});this.main.depthTexture=new T.DepthTexture(W,H,T.UnsignedIntType);

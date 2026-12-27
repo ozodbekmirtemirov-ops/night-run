@@ -8,3 +8,7 @@ export function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)|0;let t=Mat
 export const pick=(r,a)=>a[Math.floor(r()*a.length)];
 export const fmtTime=t=>{if(!isFinite(t))return'--:--.--';const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(2)};
 export const fmtN=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+// Size of the play area. On an upright phone the whole game is turned sideways, so width and height swap.
+export const turned=()=>document.body.classList.contains('rot');
+export function layout(){const up=document.body.classList.contains('touch')&&innerHeight>innerWidth;document.body.classList.toggle('rot',up);const a=document.getElementById('app');a.style.width=up?innerHeight+'px':'';a.style.height=up?innerWidth+'px':''}
+export const viewSize=()=>turned()?[innerHeight,innerWidth]:[innerWidth,innerHeight];
